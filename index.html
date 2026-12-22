@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>剪一笔 · AI 剪纸工坊</title>
+<meta name="description" content="描述一句吉祥话，AI 生成传统剪纸纹样，可自由添加装饰并导出作品。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23c1272d'/%3E%3Ccircle cx='50' cy='50' r='26' fill='%23fffaf2'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#fdf6ec; --paper-2:#fffaf2; --red:#c1272d; --red-dark:#a51f25;
+    --red-soft:#e8b4b4; --gold:#d9a441; --ink:#3a2c26; --line:#e6d3bd; --muted:#9c8877;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0; color:var(--ink); min-height:100vh; padding:22px 16px 44px;
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, #fff8ee 0%, transparent 45%),
+      radial-gradient(circle at 88% 92%, #f7e8d6 0%, transparent 50%),
+      var(--paper);
+  }
+  .app{max-width:1040px;margin:0 auto}
+  header{text-align:center;margin-bottom:20px}
+  header h1{
+    margin:0;font-family:"Songti SC","SimSun","Noto Serif SC",serif;
+    font-size:30px;letter-spacing:6px;color:var(--red);
+  }
+  header p{margin:8px 0 0;font-size:13px;color:#8a7663;letter-spacing:2px}
+  .panel{
+    background:var(--paper-2);border:1px solid var(--line);border-radius:14px;
+    padding:16px;box-shadow:0 8px 24px rgba(150,110,70,.07);
+  }
+  .prompt-row{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+  textarea{
+    flex:1;min-width:240px;resize:vertical;min-height:56px;max-height:140px;
+    padding:12px 14px;border-radius:10px;border:1px solid var(--line);
+    font-size:14px;font-family:inherit;line-height:1.6;color:var(--ink);
+    background:#fff;outline:none;
+  }
+  textarea:focus{border-color:var(--red-soft)}
+  button{
+    padding:12px 18px;border-radius:10px;cursor:pointer;border:1px solid var(--line);
+    background:#fff;color:var(--ink);font-size:14px;font-family:inherit;transition:.18s;
+  }
+  button:hover{border-color:var(--red-soft);color:var(--red)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  button.primary{background:var(--red);border-color:var(--red);color:#fff}
+  button.primary:hover{background:var(--red-dark);color:#fff}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{
+    font-size:12px;padding:6px 12px;border-radius:999px;background:#fdf0e6;
+    border:1px solid #f0dcc8;color:#8a5a48;cursor:pointer;
+  }
+  .chip:hover{border-color:var(--red-soft);color:var(--red)}
+  .tabs{
+    display:flex;gap:5px;margin-bottom:12px;background:#f7ead9;
+    padding:5px;border-radius:12px;width:max-content;max-width:100%;
+  }
+  .tab{
+    border:none;background:transparent;padding:8px 16px;border-radius:8px;
+    font-size:13px;color:#8a7663;cursor:pointer;
+  }
+  .tab.on{
+    background:#fff;color:var(--red);font-weight:600;
+    box-shadow:0 2px 6px rgba(150,110,70,.12);
+  }
+  #drawMode canvas{max-width:440px;margin:0 auto}
+  .pad-tools{display:flex;gap:10px;margin-top:12px}
+  .pad-tools button{flex:1}
+  .sym-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  .sym-label{font-size:12px;color:var(--muted);letter-spacing:1px;margin-right:2px}
+  .sym{
+    padding:6px 11px;border-radius:999px;font-size:12px;background:#fff;
+    border:1px solid #f0dcc8;color:#8a5a48;
+  }
+  .sym:hover{border-color:var(--red-soft);color:var(--red)}
+  .sym.on{background:var(--red);border-color:var(--red);color:#fff}
+  .link-btn{
+    border:none;background:none;padding:0;margin-left:6px;color:var(--red);
+    font-size:12px;font-family:inherit;text-decoration:underline;cursor:pointer;
+  }
+  .fallback{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;justify-content:center}
+  .fallback button{
+    flex:0 0 auto;padding:8px 14px;border-radius:999px;font-size:13px;
+    background:#fff;border:1px solid #f0dcc8;color:#8a5a48;
+  }
+  .fallback button:hover{border-color:var(--red-soft);color:var(--red)}
+  .status{margin-top:10px;font-size:12px;color:var(--muted);min-height:18px;line-height:1.7}
+  .status.err{color:var(--red)}
+  .result-head{display:flex;gap:14px;align-items:baseline;margin-bottom:10px;flex-wrap:wrap}
+  .result-head .t{
+    font-family:"Songti SC","SimSun",serif;font-size:20px;color:var(--red);letter-spacing:2px;
+  }
+  .result-head .m{font-size:12px;color:var(--muted)}
+  .stage-wrap{position:relative;margin-top:4px}
+  canvas{
+    display:block;width:100%;height:auto;border-radius:10px;background:#fff;
+    border:1px dashed var(--red-soft);touch-action:none;cursor:crosshair;
+  }
+  .tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .tools button{flex:1;min-width:120px}
+  .palette{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .swatch{
+    width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;
+    font-size:18px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  }
+  .swatch.on{border-color:var(--red);box-shadow:0 0 0 2px rgba(193,39,45,.15);background:#fdf0e6}
+  .tips{font-size:12px;color:var(--muted);line-height:1.8;margin-top:10px}
+  .badge{
+    font-size:11px;padding:3px 10px;border-radius:999px;letter-spacing:1px;
+    background:#fdf0e6;color:#8a5a48;border:1px solid #f0dcc8;
+  }
+  .badge.lib{background:#fbe9e9;border-color:var(--red-soft);color:var(--red)}
+  .badge.ai{background:#fdf6e6;border-color:var(--line);color:#a8791f}
+  .related{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-2px 0 10px}
+  .related .rel-label{font-size:12px;color:var(--muted);letter-spacing:1px}
+  .related button{
+    padding:6px 12px;border-radius:999px;font-size:12px;background:#fff;
+    border:1px solid #f0dcc8;color:#8a5a48;
+  }
+  .related button:hover{border-color:var(--red-soft);color:var(--red)}
+  .lib-search{margin-bottom:12px}
+  .lib-search input{
+    width:100%;padding:10px 14px;border-radius:10px;border:1px solid var(--line);
+    font-size:14px;font-family:inherit;color:var(--ink);background:#fff;outline:none;
+  }
+  .lib-search input:focus{border-color:var(--red-soft)}
+  .lib-cat{margin-top:12px}
+  .lib-cat h3{
+    margin:0 0 8px;font-size:12px;letter-spacing:2px;color:#8a7663;font-weight:600;
+    font-family:"Songti SC","SimSun",serif;
+  }
+  .lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+  .lib-card{
+    border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 6px;
+    cursor:pointer;text-align:center;transition:.16s;
+  }
+  .lib-card:hover{border-color:var(--red-soft);background:#fdf0e6}
+  .lib-card.on{border-color:var(--red);background:#fdf0e6}
+  .lib-card .n{font-size:13px;color:var(--ink);font-family:"Songti SC","SimSun",serif;letter-spacing:1px}
+  .lib-card .mm{
+    font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  footer{text-align:center;margin-top:24px;font-size:12px;color:#b3a190;letter-spacing:1px}
+  @media (max-width:720px){
+    header h1{font-size:24px;letter-spacing:4px}
+    .prompt-row button{width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>剪一笔</h1>
+    <p>说一句话 · AI 出纹样 · 添装饰 · 一键导出</p>
+  </header>
+
+  <section class="panel">
+    <div class="tabs">
+      <button class="tab on" data-mode="text">文字描述</button>
+      <button class="tab" data-mode="draw">手绘识别</button>
+      <button class="tab" data-mode="lib">图样库</button>
+    </div>
+
+    <div id="textMode">
+      <div class="prompt-row">
+        <textarea id="prompt" placeholder="描述你想要的剪纸，例如：年年有余，一条胖鱼配莲花，过年窗花"></textarea>
+        <button id="genBtn" class="primary">AI 生成纹样</button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div id="drawMode" hidden>
+      <canvas id="pad" width="360" height="270"></canvas>
+      <div class="sym-row" id="symRow">
+        <span class="sym-label">折剪</span>
+        <button class="sym on" data-sym="mirror">左右对称</button>
+        <button class="sym" data-sym="turn">上下对称</button>
+        <button class="sym" data-sym="quad">四面对称</button>
+        <button class="sym" data-sym="radial">放射折剪</button>
+        <button class="sym" data-sym="none">原样剪出</button>
+      </div>
+      <div class="pad-tools">
+        <button id="padClear">清空重画</button>
+        <button id="recBtn" class="primary">照我画的剪</button>
+      </div>
+      <div class="fallback" id="fallback" hidden></div>
+      <p class="tips" style="text-align:center">
+        画什么剪什么：笔迹先抽稀描边，再按所选方式对折剪成窗花
+        <button id="tplBtn" class="link-btn">或认出标准母题</button>
+      </p>
+    </div>
+
+    <div id="libMode" hidden>
+      <div class="lib-search">
+        <input id="libSearch" placeholder="搜母题，例如：雪花 / 莲花 / 蝴蝶 / 鱼">
+      </div>
+      <div id="libGrid"></div>
+      <p class="tips" style="text-align:center">传统母题，点一个即出图；库里没有的内容再交给 AI 自由创作</p>
+    </div>
+
+    <div class="status" id="status"></div>
+  </section>
+
+  <section class="panel" style="margin-top:14px">
+    <div class="result-head">
+      <div class="t" id="title">还没有作品</div>
+      <div class="m" id="meaning">在下面描述你的想法，让 AI 剪出来</div>
+      <span class="badge" id="sourceBadge" hidden></span>
+    </div>
+    <div class="related" id="relatedBox" hidden></div>
+    <div class="stage-wrap">
+      <canvas id="stage" width="720" height="540"></canvas>
+    </div>
+    <div class="palette" id="palette"></div>
+    <div class="tools">
+      <button id="beautifyBtn" class="primary">一键 AI 美化</button>
+      <button id="exportSvgBtn">导出 SVG（激光）</button>
+      <button id="exportBtn">导出 PNG</button>
+      <button id="sampleBtn">看示例</button>
+      <button id="resetDeco">清空装饰</button>
+    </div>
+    <p class="tips">选一个纹样 → 点画布放置 → 按住拖动，滚轮缩放</p>
+  </section>
+
+  <footer>AI 生成仅供创作参考 · 商用请确认素材版权</footer>
+</div>
+
+<script>
+/* ================= 基础状态 ================= */
+const stage = document.getElementById('stage');
+const sctx = stage.getContext('2d');
+const W = stage.width, H = stage.height;
+
+const PAPER = '#fffaf2';
+const RED = '#c1272d';
+const GOLD = '#d9a441';
+const INK = '#3a2c26';
+const ALLOWED_COLORS = [RED, GOLD, INK, PAPER];
+
+let currentSpec = null;
+let beautifyBase = null;
+let decos = [];
+let selected = null;
+let dragId = -1;
+
+const clampNum = (n, min, max, def) => {
+  const v = Number(n);
+  if (!isFinite(v)) return def;
+  return Math.max(min, Math.min(max, v));
+};
+
+const safeColor = c => (ALLOWED_COLORS.includes(c) ? c : RED);
+
+function safePath(d) {
+  if (typeof d !== 'string' || d.length > 2000) return '';
+  return /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s+\-]+$/.test(d) ? d : '';
+}
+
+/* ================= 纹样绘制 ================= */
+function drawStarPath(ctx, cx, cy, r, inner, points) {
+  ctx.beginPath();
+  const total = points * 2;
+  for (let i = 0; i <= total; i++) {
+    const a = (i / total) * Math.PI * 2 - Math.PI / 2;
+    const rr = i % 2 === 0 ? r : r * inner;
+    const x = cx + Math.cos(a) * rr;
+    const y = cy + Math.sin(a) * rr;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function drawElement(el) {
+  const color = safeColor(el.color);
+  sctx.strokeStyle = color;
+  sctx.fillStyle = color;
+  sctx.lineWidth = clampNum(el.width, 1, 12, 3.2);
+  sctx.lineCap = 'round';
+  sctx.lineJoin = 'round';
+
+  switch (el.type) {
+    case 'circle': {
+      const cx = clampNum(el.cx, 0, 200, 100);
+      const cy = clampNum(el.cy, 0, 200, 100);
+      const r = clampNum(el.r, 1, 100, 60);
+      sctx.beginPath();
+      sctx.arc(cx, cy, r, 0, Math.PI * 2);
+      el.fill ? sctx.fill() : sctx.stroke();
+      break;
+    }
+    case 'ring': {
+      const cx = clampNum(el.cx, 0, 200, 100);
+      const cy = clampNum(el.cy, 0, 200, 100);
+      const r = clampNum(el.r, 1, 100, 60);
+      sctx.lineWidth = clampNum(el.width, 1, 20, 5);
+      sctx.beginPath();
+      sctx.arc(cx, cy, r, 0, Math.PI * 2);
+      sctx.stroke();
+      break;
+    }
+    case 'petals': {
+      const cx = clampNum(el.cx, 0, 200, 100);
+      const cy = clampNum(el.cy, 0, 200, 100);
+      const r = clampNum(el.r, 2, 95, 30);
+      const count = Math.round(clampNum(el.count, 3, 24, 8));
+      const pr = r * 0.4;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 - Math.PI / 2;
+        sctx.beginPath();
+        sctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, pr, 0, Math.PI * 2);
+        sctx.fill();
+      }
+      break;
+    }
+    case 'star': {
+      const cx = clampNum(el.cx, 0, 200, 100);
+      const cy = clampNum(el.cy, 0, 200, 100);
+      const r = clampNum(el.r, 2, 100, 40);
+      const points = Math.round(clampNum(el.points, 3, 12, 5));
+      drawStarPath(sctx, cx, cy, r, 0.45, points);
+      el.fill ? sctx.fill() : sctx.stroke();
+      break;
+    }
+    case 'wave': {
+      const cx = clampNum(el.cx, 0, 200, 100);
+      const cy = clampNum(el.cy, 0, 200, 120);
+      // 图样库用 span 表示横向跨度、width 表示线宽；旧数据只有 width
+      const hasSpan = el.span !== undefined;
+      const w = clampNum(hasSpan ? el.span : el.width, 4, 190, 140);
+      if (hasSpan) sctx.lineWidth = clampNum(el.width, 1, 6, 2.6);
+      const rows = Math.round(clampNum(el.rows, 1, 6, 3));
+      const amp = clampNum(el.amplitude, 1, 20, 8);
+      for (let r0 = 0; r0 < rows; r0++) {
+        sctx.beginPath();
+        for (let x = -w / 2; x <= w / 2; x += 2) {
+          const y = cy + r0 * amp * 2 + Math.sin((x / w) * Math.PI * 4 + r0) * amp;
+          x === -w / 2 ? sctx.moveTo(cx + x, y) : sctx.lineTo(cx + x, y);
+        }
+        sctx.stroke();
+      }
+      break;
+    }
+    case 'text': {
+      const x = clampNum(el.x, 0, 200, 100);
+      const y = clampNum(el.y, 0, 200, 100);
+      const size = clampNum(el.size, 8, 90, 36);
+      sctx.font = '600 ' + size + 'px "Songti SC","SimSun",serif';
+      sctx.textAlign = 'center';
+      sctx.textBaseline = 'middle';
+      sctx.fillText(String(el.content || '').slice(0, 4), x, y);
+      break;
+    }
+    case 'path': {
+      const d = safePath(el.d);
+      if (!d) return;
+      const p = new Path2D(d);
+      el.fill ? sctx.fill(p) : sctx.stroke(p);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+function drawSpec() {
+  sctx.fillStyle = PAPER;
+  sctx.fillRect(0, 0, W, H);
+  sctx.strokeStyle = 'rgba(193,39,45,.12)';
+  sctx.lineWidth = 2;
+  sctx.strokeRect(16, 16, W - 32, H - 32);
+
+  if (!currentSpec) {
+    sctx.fillStyle = '#c9b6a3';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.font = '20px "Songti SC","SimSun",serif';
+    sctx.fillText('描述一句吉祥话，点「AI 生成纹样」', W / 2, H / 2 - 12);
+    sctx.font = '13px "PingFang SC",sans-serif';
+    sctx.fillText('也可以点「看示例」先看看效果', W / 2, H / 2 + 22);
+    return;
+  }
+
+  const k = Math.min(W, H) * 0.88 / 200;
+  const ox = (W - 200 * k) / 2;
+  const oy = (H - 200 * k) / 2;
+  sctx.save();
+  sctx.translate(ox, oy);
+  sctx.scale(k, k);
+  (currentSpec.elements || []).forEach(el => {
+    try { drawElement(el); } catch (e) { /* 单个元素异常不影响整体 */ }
+  });
+  sctx.restore();
+}
+
+function drawDecos() {
+  decos.forEach(d => {
+    sctx.save();
+    sctx.fillStyle = d.c;
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.font = d.size + 'px "Segoe UI Symbol","Apple Symbols",serif';
+    sctx.fillText(d.g, d.x, d.y);
+    sctx.restore();
+  });
+}
+
+function render() {
+  drawSpec();
+  drawDecos();
+}
+/* ================= 装饰调色板 ================= */
+const GLYPHS = [
+  { g: '✿', c: RED }, { g: '❀', c: RED }, { g: '✦', c: GOLD },
+  { g: '●', c: RED }, { g: '❖', c: GOLD }, { g: '✚', c: RED },
+  { g: '◆', c: INK }, { g: '❁', c: RED }
+];
+
+const palette = document.getElementById('palette');
+GLYPHS.forEach((item, i) => {
+  const b = document.createElement('button');
+  b.className = 'swatch';
+  b.textContent = item.g;
+  b.style.color = item.c;
+  b.onclick = () => {
+    selected = selected === i ? null : i;
+    [...palette.children].forEach((c, j) => c.classList.toggle('on', j === selected));
+  };
+  palette.appendChild(b);
+});
+
+/* ================= 画布交互 ================= */
+function stagePos(e) {
+  const r = stage.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) * W / r.width,
+    y: (e.clientY - r.top) * H / r.height
+  };
+}
+
+stage.addEventListener('pointerdown', e => {
+  const p = stagePos(e);
+  for (let i = decos.length - 1; i >= 0; i--) {
+    if (Math.hypot(decos[i].x - p.x, decos[i].y - p.y) < decos[i].size * 0.75) {
+      dragId = i;
+      stage.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+  if (selected !== null) {
+    const item = GLYPHS[selected];
+    decos.push({ g: item.g, c: item.c, x: p.x, y: p.y, size: 38 });
+    render();
+  }
+});
+
+stage.addEventListener('pointermove', e => {
+  if (dragId < 0) return;
+  const p = stagePos(e);
+  decos[dragId].x = p.x;
+  decos[dragId].y = p.y;
+  render();
+});
+
+stage.addEventListener('pointerup', () => { dragId = -1; });
+
+stage.addEventListener('wheel', e => {
+  if (dragId < 0) return;
+  e.preventDefault();
+  const d = decos[dragId];
+  d.size = Math.max(16, Math.min(120, d.size - Math.sign(e.deltaY) * 4));
+  render();
+}, { passive: false });
+
+/* ================= 导出 ================= */
+document.getElementById('exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  const name = (currentSpec && currentSpec.title) ? currentSpec.title : '剪一笔作品';
+  a.download = name + '.png';
+  a.href = stage.toDataURL('image/png');
+  a.click();
+};
+
+document.getElementById('resetDeco').onclick = () => {
+  decos = [];
+  render();
+};
+
+/* ================= 状态提示 ================= */
+const statusEl = document.getElementById('status');
+function setStatus(text, isErr) {
+  statusEl.textContent = text || '';
+  statusEl.className = 'status' + (isErr ? ' err' : '');
+}
+
+/* ================= 快捷词 ================= */
+const IDEAS = ['雪花', '团花', '莲花', '蝴蝶', '年年有余', '花开富贵'];
+const chipsEl = document.getElementById('chips');
+IDEAS.forEach(t => {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.textContent = t;
+  b.onclick = () => {
+    document.getElementById('prompt').value = t;
+    document.getElementById('prompt').focus();
+  };
+  chipsEl.appendChild(b);
+});
+
+/* ================= AI 生成 ================= */
+const ELEMENT_TYPES = ['circle', 'ring', 'petals', 'star', 'wave', 'text', 'path'];
+
+function normalizeSpec(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('返回格式不正确');
+  const els = Array.isArray(raw.elements) ? raw.elements : [];
+  const elements = els
+    .filter(el => el && typeof el === 'object' && ELEMENT_TYPES.includes(el.type))
+    .slice(0, 24);
+  if (!elements.length) throw new Error('这次没有生成出可用纹样');
+  return {
+    title: String(raw.title || '无题').slice(0, 20),
+    meaning: String(raw.meaning || '').slice(0, 40),
+    elements
+  };
+}
+
+function applySpec(spec, meta) {
+  if (!spec || !Array.isArray(spec.elements) || !spec.elements.length) return;
+  // 非美化结果时重置美化基线，避免反复美化层层叠加
+  if (!meta || !meta.fromBeautify) beautifyBase = null;
+  currentSpec = spec;
+  decos = [];
+  document.getElementById('title').textContent = spec.title;
+  document.getElementById('meaning').textContent = spec.meaning || '传统剪纸纹样';
+  const badge = document.getElementById('sourceBadge');
+  if (meta && meta.source === 'library') {
+    badge.hidden = false;
+    badge.className = 'badge lib';
+    badge.textContent = '图样库 · ' + meta.name;
+  } else if (meta && meta.source === 'trace') {
+    badge.hidden = false;
+    badge.className = 'badge ai';
+    badge.textContent = '笔迹剪出';
+  } else if (meta && meta.source === 'local') {
+    badge.hidden = false;
+    badge.className = 'badge ai';
+    badge.textContent = '本地美化';
+  } else if (meta && meta.source === 'ai') {
+    badge.hidden = false;
+    badge.className = 'badge ai';
+    badge.textContent = 'AI 生成';
+  } else {
+    badge.hidden = true;
+  }
+  render();
+}
+
+/* ================= 传统图样库 ================= */
+let MOTIFS = null;
+const relatedEl = document.getElementById('relatedBox');
+const libGridEl = document.getElementById('libGrid');
+const libSearchEl = document.getElementById('libSearch');
+const LIB_CATS = ['自然', '花木', '鸟兽', '器物', '文字'];
+
+async function loadMotifs() {
+  if (MOTIFS) return MOTIFS;
+  try {
+    const res = await fetch('/api/motifs');
+    if (!res.ok) throw new Error('bad status');
+    const data = await res.json();
+    MOTIFS = Array.isArray(data.motifs) ? data.motifs : [];
+  } catch (e) {
+    MOTIFS = [];
+    setStatus('图样库加载失败，可以先用文字描述生成', true);
+  }
+  return MOTIFS;
+}
+
+/* 相关母题推荐 */
+function setRelated(items) {
+  if (!items || !items.length) {
+    relatedEl.hidden = true;
+    relatedEl.innerHTML = '';
+    return;
+  }
+  relatedEl.innerHTML = '<span class="rel-label">相关纹样</span>';
+  items.forEach(it => {
+    const b = document.createElement('button');
+    b.textContent = it.name;
+    b.onclick = async () => {
+      const list = await loadMotifs();
+      const m = list.find(x => x.id === it.id);
+      if (m) applyMotif(m);
+    };
+    relatedEl.appendChild(b);
+  });
+  relatedEl.hidden = false;
+}
+
+function applyMotif(m) {
+  applySpec({ title: m.title, meaning: m.meaning, elements: m.elements },
+    { source: 'library', name: m.name });
+  document.getElementById('prompt').value = m.name;
+  document.querySelectorAll('.lib-card').forEach(c => {
+    c.classList.toggle('on', c.dataset.id === m.id);
+  });
+  const rel = (MOTIFS || []).filter(x => x.category === m.category && x.id !== m.id).slice(0, 3);
+  setRelated(rel.map(x => ({ id: x.id, name: x.name })));
+  setStatus('已从图样库取出「' + m.name + '」· ' + (m.tradition || ''));
+}
+
+function renderLibrary(keyword) {
+  const kw = (keyword || '').trim();
+  const list = (MOTIFS || []).filter(m => !kw
+    || m.name.indexOf(kw) >= 0
+    || (m.keywords || []).some(k => k.indexOf(kw) >= 0)
+    || (m.meaning || '').indexOf(kw) >= 0);
+  libGridEl.innerHTML = '';
+  if (!list.length) {
+    libGridEl.innerHTML = '<p class="tips" style="text-align:center">库里没有这个母题，直接在上方描述，让 AI 剪一个</p>';
+    return;
+  }
+  LIB_CATS.forEach(cat => {
+    const group = list.filter(m => m.category === cat);
+    if (!group.length) return;
+    const sec = document.createElement('div');
+    sec.className = 'lib-cat';
+    const h = document.createElement('h3');
+    h.textContent = cat;
+    sec.appendChild(h);
+    const grid = document.createElement('div');
+    grid.className = 'lib-grid';
+    group.forEach(m => {
+      const card = document.createElement('div');
+      card.className = 'lib-card';
+      card.dataset.id = m.id;
+      const n = document.createElement('div');
+      n.className = 'n';
+      n.textContent = m.name;
+      const mm = document.createElement('div');
+      mm.className = 'mm';
+      mm.textContent = m.meaning || '';
+      card.appendChild(n);
+      card.appendChild(mm);
+      card.onclick = () => applyMotif(m);
+      grid.appendChild(card);
+    });
+    sec.appendChild(grid);
+    libGridEl.appendChild(sec);
+  });
+}
+
+async function ensureLibrary() {
+  if (!MOTIFS) {
+    libGridEl.innerHTML = '<p class="tips" style="text-align:center">图样库加载中…</p>';
+    await loadMotifs();
+  }
+  renderLibrary(libSearchEl.value);
+}
+
+libSearchEl.addEventListener('input', () => renderLibrary(libSearchEl.value));
+
+/* 上报识别样本，失败不影响主流程 */
+function recordStroke(chosen, mode, detected) {
+  try {
+    const step = Math.max(1, Math.ceil(padInk.length / 48));
+    const stroke = padInk
+      .filter((p, i) => i % step === 0)
+      .map(p => [Math.round(p.x), Math.round(p.y)]);
+    fetch('/api/record', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({ stroke, chosen, mode, detected })
+    }).catch(() => {});
+  } catch (e) { /* 忽略 */ }
+}
+
+const genBtn = document.getElementById('genBtn');
+const promptEl = document.getElementById('prompt');
+
+async function generate() {
+  const prompt = promptEl.value.trim();
+  if (!prompt) {
+    setStatus('先写一句你想要的内容', true);
+    promptEl.focus();
+    return;
+  }
+  if (prompt.length > 200) {
+    setStatus('描述太长，控制在 200 字以内', true);
+    return;
+  }
+  genBtn.disabled = true;
+  setStatus('正在查传统图样库…');
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt })
+    });
+    if (!res.ok) {
+      let msg = '生成失败（' + res.status + '）';
+      try {
+        const err = await res.json();
+        if (err && err.error) msg = err.error;
+        if (err && err.suggestions) setRelated(err.suggestions);
+      } catch (e) { /* ignore */ }
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    applySpec(normalizeSpec(data), {
+      source: data.source,
+      name: data.motif ? data.motif.name : ''
+    });
+    setRelated(data.related);
+    if (data.source === 'library' && data.motif) {
+      setStatus('命中图样库「' + data.motif.name + '」，匹配度 ' + data.matchScore
+        + '% · ' + (data.motif.tradition || ''));
+    } else {
+      setStatus('AI 生成完成，可以在下方添加装饰了');
+    }
+  } catch (e) {
+    setStatus(e.message || '网络异常，请稍后重试', true);
+  } finally {
+    genBtn.disabled = false;
+  }
+}
+
+genBtn.onclick = generate;
+promptEl.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generate();
+});
+
+/* ================= 示例（无需 API Key） ================= */
+const SAMPLE = {
+  title: '团花 · 福',
+  meaning: '圆圆满满，福气盈门',
+  elements: [
+    { type: 'ring', cx: 100, cy: 100, r: 88, width: 4 },
+    { type: 'ring', cx: 100, cy: 100, r: 70, width: 3 },
+    { type: 'petals', cx: 100, cy: 100, count: 12, r: 62 },
+    { type: 'petals', cx: 100, cy: 100, count: 8, r: 38 },
+    { type: 'text', content: '福', x: 100, y: 100, size: 42 },
+    { type: 'wave', cx: 100, cy: 182, width: 110, rows: 2, amplitude: 5 }
+  ]
+};
+
+document.getElementById('sampleBtn').onclick = async () => {
+  const list = await loadMotifs();
+  const m = list.find(x => x.id === 'tuanhua');
+  if (m) {
+    applyMotif(m);
+    return;
+  }
+  applySpec(normalizeSpec(SAMPLE));
+  setStatus('这是内置示例；点「图样库」可看全部传统母题');
+};
+
+/* ================= 导出 SVG（激光雕刻 / 切割） ================= */
+const n1 = v => Math.round(Number(v) * 10) / 10;
+const escXml = s => String(s).replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function starPointsOf(el) {
+  const cx = clampNum(el.cx, 0, 200, 100);
+  const cy = clampNum(el.cy, 0, 200, 100);
+  const r = clampNum(el.r, 2, 100, 40);
+  const points = Math.round(clampNum(el.points, 3, 12, 5));
+  const out = [];
+  for (let i = 0; i <= points * 2; i++) {
+    const a = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2;
+    const rr = i % 2 === 0 ? r : r * 0.45;
+    out.push(n1(cx + Math.cos(a) * rr) + ',' + n1(cy + Math.sin(a) * rr));
+  }
+  return out.join(' ');
+}
+
+/* 把纹样按画布语义转成纯矢量：描边=切割线，填充=雕刻面 */
+function buildSvg(spec) {
+  const body = [];
+  (spec.elements || []).forEach(el => {
+    const w = clampNum(el.width, 1, 20, 3.2);
+    const paint = el.fill
+      ? 'fill="#000000" stroke="none"'
+      : 'fill="none" stroke="#000000" stroke-width="' + n1(w) + '"';
+    if (el.type === 'circle' || el.type === 'ring') {
+      body.push('<circle cx="' + n1(el.cx) + '" cy="' + n1(el.cy) + '" r="' + n1(el.r) + '" ' + paint + '/>');
+    } else if (el.type === 'petals') {
+      const cx = clampNum(el.cx, 0, 200, 100);
+      const cy = clampNum(el.cy, 0, 200, 100);
+      const r = clampNum(el.r, 2, 95, 30);
+      const pr = r * 0.4;
+      const count = Math.round(clampNum(el.count, 3, 24, 8));
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 - Math.PI / 2;
+        body.push('<circle cx="' + n1(cx + Math.cos(a) * r) + '" cy="' + n1(cy + Math.sin(a) * r)
+          + '" r="' + n1(pr) + '" fill="#000000" stroke="none"/>');
+      }
+    } else if (el.type === 'star') {
+      body.push('<polygon points="' + starPointsOf(el) + '" ' + paint + '/>');
+    } else if (el.type === 'wave') {
+      const cx = clampNum(el.cx, 0, 200, 100);
+      const cy = clampNum(el.cy, 0, 200, 120);
+      const span = clampNum(el.span !== undefined ? el.span : el.width, 4, 190, 140);
+      const rows = Math.round(clampNum(el.rows, 1, 6, 3));
+      const amp = clampNum(el.amplitude, 1, 20, 8);
+      const lw = el.span !== undefined ? clampNum(el.width, 1, 6, 2.6) : 2.6;
+      for (let r0 = 0; r0 < rows; r0++) {
+        let d = '';
+        for (let x = -span / 2; x <= span / 2; x += 4) {
+          const y = cy + r0 * amp * 2 + Math.sin((x / span) * Math.PI * 4 + r0) * amp;
+          d += (d ? ' L ' : 'M ') + n1(cx + x) + ' ' + n1(y);
+        }
+        body.push('<path d="' + d + '" fill="none" stroke="#000000" stroke-width="' + n1(lw) + '"/>');
+      }
+    } else if (el.type === 'text') {
+      body.push('<text x="' + n1(el.x) + '" y="' + n1(el.y) + '" font-size="' + n1(el.size)
+        + '" font-family="SimSun, serif" text-anchor="middle" dominant-baseline="central" fill="#000000">'
+        + escXml(String(el.content || '').slice(0, 4)) + '</text>');
+    } else if (el.type === 'path') {
+      const d = safePath(el.d);
+      if (d) body.push('<path d="' + d + '" ' + paint + '/>');
+    }
+  });
+  return '<?xml version="1.0" encoding="UTF-8"?>\n'
+    + '<svg xmlns="http://www.w3.org/2000/svg" width="150mm" height="150mm" viewBox="0 0 200 200">\n'
+    + '<desc>' + escXml(spec.title || '剪纸纹样') + ' · 剪一笔</desc>\n'
+    + '<g stroke-linecap="round" stroke-linejoin="round">\n'
+    + body.join('\n') + '\n</g>\n</svg>';
+}
+
+document.getElementById('exportSvgBtn').onclick = () => {
+  if (!currentSpec) {
+    setStatus('先生成一幅纹样再导出', true);
+    return;
+  }
+  const svg = buildSvg(currentSpec);
+  const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (currentSpec.title || '剪一笔作品') + '.svg';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  setStatus('已导出 SVG：纯矢量，线宽即切缝，可导入 LightBurn / LaserGRBL / 雕刻机，画布 150mm 见方');
+};
+
+/* ================= 一键 AI 美化 ================= */
+const beautifyBtn = document.getElementById('beautifyBtn');
+
+function localBeautify(spec) {
+  const els = (spec.elements || []).slice();
+  // 判断主体是否已有轮廓，有就只在最外圈补一道细线，绝不压住纹样
+  const framed = els.some(e => (e.type === 'ring' || e.type === 'circle') && e.r >= 78);
+  if (framed) {
+    els.push({ type: 'ring', cx: 100, cy: 100, r: 97, width: 1.6 });
+  } else {
+    els.unshift({ type: 'ring', cx: 100, cy: 100, r: 94, width: 2.2 });
+    els.push({ type: 'ring', cx: 100, cy: 100, r: 98, width: 1.2 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i * 30 - 90) * Math.PI / 180;
+      els.push({
+        type: 'circle',
+        cx: n1(100 + Math.cos(a) * 88),
+        cy: n1(100 + Math.sin(a) * 88),
+        r: 2.2, fill: true
+      });
+    }
+  }
+  return { title: (spec.title || '剪一笔') + ' · 美化', meaning: spec.meaning || '', elements: els };
+}
+
+beautifyBtn.onclick = async () => {
+  if (!currentSpec) {
+    setStatus('先生成一幅纹样，再点美化', true);
+    return;
+  }
+  if (beautifyBtn.disabled) return;
+  const label = beautifyBtn.textContent;
+  beautifyBtn.disabled = true;
+  beautifyBtn.textContent = '美化中…';
+  const base = beautifyBase || currentSpec;
+  let aiSpec = null;
+  setStatus('正在调用 AI 补全线条与装饰…');
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        beautify: true,
+        prompt: promptEl.value.trim(),
+        title: base.title,
+        elements: base.elements
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      aiSpec = normalizeSpec(data);
+      if (aiSpec) {
+        applySpec(aiSpec, { source: 'ai', fromBeautify: true });
+        setRelated(data.related);
+      }
+    }
+  } catch (e) {
+    // 网络不通时直接走本地美化，保证点了一定有反馈
+  }
+
+  if (aiSpec) {
+    setStatus('AI 美化完成，可以继续导出 PNG 或激光用 SVG');
+  } else {
+    beautifyBase = base;
+    applySpec(localBeautify(base), { source: 'local', fromBeautify: true });
+    setStatus('AI 暂不可用（未配置密钥或网络不通），已按传统剪纸规则美化：外框＋镂空点＋角花');
+  }
+  beautifyBtn.disabled = false;
+  beautifyBtn.textContent = label;
+};
+
+/* ================= 手绘识别（本地 $1 单笔画算法，不消耗 API） ================= */
+const NUM_POINTS = 64;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+function pathLength(pts) {
+  let d = 0;
+  for (let i = 1; i < pts.length; i++) d += dist(pts[i - 1], pts[i]);
+  return d;
+}
+
+function resample(pts, n) {
+  if (pts.length < 2) return pts.slice();
+  const I = pathLength(pts) / (n - 1);
+  if (!isFinite(I) || I <= 0) return pts.slice();
+  const src = pts.map(p => ({ x: p.x, y: p.y }));
+  let d = 0;
+  const out = [{ x: src[0].x, y: src[0].y }];
+  for (let i = 1; i < src.length; i++) {
+    const dd = dist(src[i - 1], src[i]);
+    if (d + dd >= I) {
+      const t = (I - d) / dd;
+      const np = {
+        x: src[i - 1].x + t * (src[i].x - src[i - 1].x),
+        y: src[i - 1].y + t * (src[i].y - src[i - 1].y)
+      };
+      out.push(np);
+      src.splice(i, 0, np);
+      d = 0;
+    } else {
+      d += dd;
+    }
+  }
+  while (out.length < n) out.push({ x: src[src.length - 1].x, y: src[src.length - 1].y });
+  return out.slice(0, n);
+}
+
+function centroid(pts) {
+  let x = 0, y = 0;
+  pts.forEach(p => { x += p.x; y += p.y; });
+  return { x: x / pts.length, y: y / pts.length };
+}
+
+function rotateBy(pts, angle) {
+  const c = centroid(pts);
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  return pts.map(p => ({
+    x: (p.x - c.x) * cos - (p.y - c.y) * sin + c.x,
+    y: (p.x - c.x) * sin + (p.y - c.y) * cos + c.y
+  }));
+}
+
+function rotateToZero(pts) {
+  const c = centroid(pts);
+  return rotateBy(pts, Math.atan2(c.y - pts[0].y, c.x - pts[0].x));
+}
+
+function scaleToSquare(pts, size) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  pts.forEach(p => {
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+  });
+  const w = Math.max(maxX - minX, 1e-4);
+  const h = Math.max(maxY - minY, 1e-4);
+  return pts.map(p => ({ x: (p.x - minX) * size / w, y: (p.y - minY) * size / h }));
+}
+
+function translateToOrigin(pts) {
+  const c = centroid(pts);
+  return pts.map(p => ({ x: p.x - c.x, y: p.y - c.y }));
+}
+
+function pathDistance(a, b) {
+  let sum = 0;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) sum += dist(a[i], b[i]);
+  return sum / n;
+}
+
+function normalizeStroke(pts) {
+  let p = resample(pts, NUM_POINTS);
+  p = rotateToZero(p);
+  p = scaleToSquare(p, 200);
+  p = translateToOrigin(p);
+  return p;
+}
+
+function recognizeTopK(points, templates, k) {
+  if (!points || points.length < 3) return [];
+  const user = normalizeStroke(points);
+  return templates
+    .map(tpl => ({
+      template: tpl,
+      score: Math.max(0, 1 - pathDistance(user, normalizeStroke(tpl.pts)) / 200)
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, k);
+}
+
+/* 模板点集 */
+function linePts(x1, y1, x2, y2, steps) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    out.push({ x: x1 + (x2 - x1) * t, y: y1 + (y2 - y1) * t });
+  }
+  return out;
+}
+function polyPts(corners, per) {
+  let out = [];
+  for (let i = 0; i < corners.length - 1; i++) {
+    out = out.concat(linePts(corners[i].x, corners[i].y, corners[i + 1].x, corners[i + 1].y, per));
+  }
+  return out;
+}
+function circlePts(n) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    out.push({ x: Math.cos(a), y: Math.sin(a) });
+  }
+  return out;
+}
+function starPts(n) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 4 - Math.PI / 2;
+    const r = i % 2 === 0 ? 1 : 0.42;
+    out.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+  }
+  return out;
+}
+function wavePts(n) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    out.push({ x: t * 2 - 1, y: Math.sin(t * Math.PI * 3) * 0.5 });
+  }
+  return out;
+}
+function spiralPts(n) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const a = t * Math.PI * 4.5;
+    const r = 0.12 + t * 0.88;
+    out.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+  }
+  return out;
+}
+function heartPts(n) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+    out.push({ x: x / 16, y: y / 16 });
+  }
+  return out;
+}
+function gourdPts(n) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    const d = 1 + Math.sin(t) * Math.sin(t);
+    out.push({ x: Math.cos(t) / d, y: Math.sin(t) * Math.cos(t) / d });
+  }
+  return out;
+}
+function teardropPts() {
+  return polyPts([
+    { x: 0, y: -1 }, { x: 0.55, y: -0.55 }, { x: 0.78, y: 0 },
+    { x: 0.62, y: 0.62 }, { x: 0, y: 1 }, { x: -0.62, y: 0.62 },
+    { x: -0.78, y: 0 }, { x: -0.55, y: -0.55 }, { x: 0, y: -1 }
+  ], 6);
+}
+function squarePts() {
+  return polyPts([
+    { x: -1, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 }, { x: -1, y: -1 }
+  ], 12);
+}
+function crescentPts() {
+  return polyPts([
+    { x: 0, y: -1 }, { x: 0.7, y: -0.6 }, { x: 1, y: -0.1 }, { x: 0.9, y: 0.5 },
+    { x: 0.4, y: 0.95 }, { x: 0.1, y: 0.6 }, { x: 0.35, y: 0.1 }, { x: 0.3, y: -0.5 },
+    { x: 0, y: -1 }
+  ], 7);
+}
+function leafPts() {
+  return polyPts([
+    { x: 0, y: -1 }, { x: 0.55, y: -0.2 }, { x: 0, y: 1 }, { x: -0.55, y: -0.2 }, { x: 0, y: -1 }
+  ], 10);
+}
+function arrowPts() {
+  return polyPts([
+    { x: -1, y: 0 }, { x: 0.9, y: 0 }, { x: -0.35, y: -0.5 }, { x: 0.9, y: 0 }, { x: -0.35, y: 0.5 }
+  ], 8);
+}
+function cloudPts() {
+  const out = [];
+  [-0.62, 0, 0.62].forEach(c => {
+    for (let i = 0; i <= 16; i++) {
+      const a = Math.PI - (i / 16) * Math.PI;
+      out.push({ x: c + 0.38 * Math.cos(a), y: 0.15 - 0.45 * Math.sin(a) });
+    }
+  });
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    out.push({ x: 0.99 - t * 1.98, y: 0.15 + Math.sin(t * Math.PI) * 0.12 });
+  }
+  return out;
+}
+
+/* 每个识别结果对应一套本地剪纸纹样 */
+function spiralPathD() {
+  const pts = [];
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120;
+    const a = t * Math.PI * 4.6 - Math.PI / 2;
+    const r = 8 + t * 68;
+    pts.push({ x: 100 + Math.cos(a) * r, y: 100 + Math.sin(a) * r });
+  }
+  return 'M ' + pts.map(p => p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' L ');
+}
+
+const STROKES = [
+  {
+    key: 'round', label: '圆 · 团花',
+    prompt: '圆形团花，传统剪纸窗花，对称构图',
+    pts: circlePts(40),
+    spec: () => ({
+      title: '团花 · 圆满', meaning: '圆圆满满，事事周全',
+      elements: [
+        { type: 'ring', cx: 100, cy: 100, r: 88, width: 4 },
+        { type: 'ring', cx: 100, cy: 100, r: 68, width: 3 },
+        { type: 'petals', cx: 100, cy: 100, count: 12, r: 58 },
+        { type: 'circle', cx: 100, cy: 100, r: 9, fill: true },
+        { type: 'wave', cx: 100, cy: 184, width: 100, rows: 2, amplitude: 4 }
+      ]
+    })
+  },
+  {
+    key: 'tri', label: '三角 · 山形',
+    prompt: '山形纹样，传统剪纸，三角层叠',
+    pts: polyPts([{ x: 0, y: -1 }, { x: 1, y: 0.8 }, { x: -1, y: 0.8 }, { x: 0, y: -1 }], 16),
+    spec: () => ({
+      title: '山形 · 稳', meaning: '稳如泰山，步步登高',
+      elements: [
+        { type: 'path', d: 'M 100 20 L 180 174 L 20 174 Z', width: 4 },
+        { type: 'path', d: 'M 100 58 L 152 152 L 48 152 Z', width: 3 },
+        { type: 'circle', cx: 100, cy: 92, r: 7, fill: true },
+        { type: 'circle', cx: 36, cy: 166, r: 5, fill: true },
+        { type: 'circle', cx: 164, cy: 166, r: 5, fill: true }
+      ]
+    })
+  },
+  {
+    key: 'wave', label: '波浪 · 水纹',
+    prompt: '水波纹，传统剪纸，横向重复',
+    pts: wavePts(48),
+    spec: () => ({
+      title: '水纹 · 长流', meaning: '源远流长，财源不断',
+      elements: [
+        { type: 'wave', cx: 100, cy: 62, width: 150, rows: 1, amplitude: 8 },
+        { type: 'wave', cx: 100, cy: 100, width: 150, rows: 1, amplitude: 8 },
+        { type: 'wave', cx: 100, cy: 138, width: 150, rows: 1, amplitude: 8 },
+        { type: 'wave', cx: 100, cy: 176, width: 150, rows: 1, amplitude: 8 }
+      ]
+    })
+  },
+  {
+    key: 'star', label: '五角星 · 星窗',
+    prompt: '五角星窗花，传统剪纸，放射对称',
+    pts: starPts(40),
+    spec: () => ({
+      title: '星窗 · 光明', meaning: '五福临门，星光高照',
+      elements: [
+        { type: 'ring', cx: 100, cy: 100, r: 88, width: 4 },
+        { type: 'star', cx: 100, cy: 100, r: 70, points: 5, fill: false },
+        { type: 'star', cx: 100, cy: 100, r: 34, points: 5, fill: true }
+      ]
+    })
+  },
+  {
+    key: 'spiral', label: '螺旋 · 如意云',
+    prompt: '如意云纹，传统剪纸，螺旋线条',
+    pts: spiralPts(56),
+    spec: () => ({
+      title: '云纹 · 如意', meaning: '吉祥如意，福气盘旋',
+      elements: [
+        { type: 'ring', cx: 100, cy: 100, r: 88, width: 4 },
+        { type: 'path', d: spiralPathD(), width: 3 },
+        { type: 'circle', cx: 100, cy: 100, r: 6, fill: true }
+      ]
+    })
+  },
+  {
+    key: 'line', label: '直线 · 挂笺',
+    prompt: '挂笺，传统剪纸，竖长条福字',
+    pts: linePts(-1, 0, 1, 0, 30),
+    spec: () => ({
+      title: '挂笺 · 纳福', meaning: '福到门前，迎祥纳福',
+      elements: [
+        { type: 'path', d: 'M 76 22 L 124 22 L 124 148 L 100 178 L 76 148 Z', width: 4 },
+        { type: 'circle', cx: 100, cy: 66, r: 14, width: 3 },
+        { type: 'text', content: '福', x: 100, y: 116, size: 34 }
+      ]
+    })
+  },
+  {
+    key: 'peach', label: '心形 · 寿桃',
+    prompt: '寿桃纹样，传统剪纸，福寿题材',
+    pts: heartPts(44),
+    spec: () => ({
+      title: '寿桃 · 长寿', meaning: '福寿安康，延年益寿',
+      elements: [
+        { type: 'path', d: 'M 100 44 C 66 62 46 92 52 122 C 58 152 78 172 100 172 C 122 172 142 152 148 122 C 154 92 134 62 100 44 Z', width: 4 },
+        { type: 'path', d: 'M 100 44 C 96 80 96 122 100 172', width: 2.5 },
+        { type: 'path', d: 'M 100 46 C 86 28 64 26 56 36 C 66 50 84 54 100 46 Z', fill: true },
+        { type: 'path', d: 'M 100 44 C 100 34 104 26 112 18', width: 3 }
+      ]
+    })
+  },
+  {
+    key: 'gourd', label: '8字 · 葫芦',
+    prompt: '葫芦纹样，传统剪纸，福禄题材',
+    pts: gourdPts(64),
+    spec: () => ({
+      title: '葫芦 · 福禄', meaning: '福禄双全，子孙绵长',
+      elements: [
+        { type: 'path', d: 'M 100 26 C 76 26 60 44 60 62 C 60 76 68 86 78 92 C 62 100 52 116 52 134 C 52 158 72 176 100 176 C 128 176 148 158 148 134 C 148 116 138 100 122 92 C 132 86 140 76 140 62 C 140 44 124 26 100 26 Z', width: 4 },
+        { type: 'path', d: 'M 100 26 C 100 16 106 10 116 10 C 124 10 128 16 126 22', width: 3 },
+        { type: 'circle', cx: 100, cy: 62, r: 7, fill: true }
+      ]
+    })
+  },
+  {
+    key: 'window', label: '方形 · 窗格',
+    prompt: '窗格纹样，传统剪纸，方形对称',
+    pts: squarePts(),
+    spec: () => ({
+      title: '窗格 · 平安', meaning: '四平八稳，平平安安',
+      elements: [
+        { type: 'path', d: 'M 40 40 L 160 40 L 160 160 L 40 160 Z', width: 4 },
+        { type: 'path', d: 'M 100 40 L 100 160', width: 3 },
+        { type: 'path', d: 'M 40 100 L 160 100', width: 3 },
+        { type: 'ring', cx: 100, cy: 100, r: 24, width: 3 },
+        { type: 'circle', cx: 100, cy: 100, r: 6, fill: true }
+      ]
+    })
+  },
+  {
+    key: 'lotus', label: '水滴 · 莲瓣',
+    prompt: '莲花瓣纹样，传统剪纸，清雅题材',
+    pts: teardropPts(),
+    spec: () => ({
+      title: '莲瓣 · 清雅', meaning: '清雅高洁，连年如意',
+      elements: [
+        { type: 'path', d: 'M 100 24 C 128 58 154 94 154 124 C 154 154 130 176 100 176 C 70 176 46 154 46 124 C 46 94 72 58 100 24 Z', width: 4 },
+        { type: 'path', d: 'M 100 52 L 100 160', width: 2.5 },
+        { type: 'path', d: 'M 100 52 C 82 80 66 104 66 124 C 66 146 82 160 100 160', width: 2.5 },
+        { type: 'path', d: 'M 100 52 C 118 80 134 104 134 124 C 134 146 118 160 100 160', width: 2.5 }
+      ]
+    })
+  },
+  {
+    key: 'moon', label: '月牙 · 弯月',
+    prompt: '弯月纹样，传统剪纸，团圆题材',
+    pts: crescentPts(),
+    spec: () => ({
+      title: '弯月 · 团圆', meaning: '花好月圆，阖家团圆',
+      elements: [
+        { type: 'path', d: 'M 100 22 C 148 38 176 66 176 100 C 176 134 148 162 100 178 C 128 140 128 60 100 22 Z', fill: true },
+        { type: 'circle', cx: 130, cy: 68, r: 5, fill: true },
+        { type: 'circle', cx: 142, cy: 100, r: 3, fill: true },
+        { type: 'circle', cx: 128, cy: 132, r: 5, fill: true }
+      ]
+    })
+  },
+  {
+    key: 'leaf', label: '叶子 · 柳叶',
+    prompt: '叶纹样，传统剪纸，长青题材',
+    pts: leafPts(),
+    spec: () => ({
+      title: '叶 · 长青', meaning: '生机盎然，基业长青',
+      elements: [
+        { type: 'path', d: 'M 34 142 C 56 62 138 26 172 30 C 170 92 134 164 34 142 Z', width: 4 },
+        { type: 'path', d: 'M 34 142 C 92 112 140 72 172 30', width: 2.5 },
+        { type: 'path', d: 'M 82 122 C 100 104 116 90 136 74', width: 2 }
+      ]
+    })
+  },
+  {
+    key: 'arrow', label: '箭头 · 回纹',
+    prompt: '回纹纹样，传统剪纸，几何纹',
+    pts: arrowPts(),
+    spec: () => ({
+      title: '回纹 · 绵长', meaning: '源远流长，生生不息',
+      elements: [
+        { type: 'path', d: 'M 44 164 L 44 56 L 156 56 L 156 144 L 68 144 L 68 84 L 124 84', width: 4 },
+        { type: 'circle', cx: 148, cy: 92, r: 5, fill: true }
+      ]
+    })
+  },
+  {
+    key: 'cloud', label: '云朵 · 云头',
+    prompt: '云头纹样，传统剪纸，祥云题材',
+    pts: cloudPts(),
+    spec: () => ({
+      title: '云头 · 吉祥', meaning: '祥云献瑞，吉祥如意',
+      elements: [
+        { type: 'path', d: 'M 46 130 C 30 130 24 112 34 102 C 28 84 44 70 60 76 C 64 58 88 50 100 64 C 114 50 138 58 140 76 C 158 72 172 88 164 104 C 176 116 168 132 152 132 Z', width: 4 },
+        { type: 'circle', cx: 74, cy: 110, r: 5, fill: true },
+        { type: 'circle', cx: 118, cy: 112, r: 5, fill: true }
+      ]
+    })
+  }
+];
+
+/* 手绘画板 */
+const pad = document.getElementById('pad');
+const pctx = pad.getContext('2d');
+let padDrawing = false;
+let padInk = [];
+let padHasInk = false;
+
+function padPos(e) {
+  const r = pad.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) * pad.width / r.width,
+    y: (e.clientY - r.top) * pad.height / r.height
+  };
+}
+
+function repaintPad() {
+  pctx.clearRect(0, 0, pad.width, pad.height);
+  if (padInk.length < 2) return;
+  pctx.strokeStyle = RED;
+  pctx.lineWidth = 4;
+  pctx.lineCap = 'round';
+  pctx.lineJoin = 'round';
+  pctx.beginPath();
+  pctx.moveTo(padInk[0].x, padInk[0].y);
+  for (let i = 1; i < padInk.length; i++) pctx.lineTo(padInk[i].x, padInk[i].y);
+  pctx.stroke();
+}
+
+pad.addEventListener('pointerdown', e => {
+  padDrawing = true;
+  pad.setPointerCapture(e.pointerId);
+  padInk = [padPos(e)];
+  padHasInk = true;
+  repaintPad();
+});
+pad.addEventListener('pointermove', e => {
+  if (!padDrawing) return;
+  padInk.push(padPos(e));
+  repaintPad();
+});
+pad.addEventListener('pointerup', () => { padDrawing = false; });
+
+/* 识别失败时的兜底推荐 */
+const fallbackEl = document.getElementById('fallback');
+const FALLBACK_ICONS = {
+  round: '◎', tri: '△', wave: '≈', star: '☆', spiral: '❋',
+  line: '▮', peach: '❦', gourd: '❧', window: '▢', lotus: '✾',
+  moon: '☾', leaf: '❃', arrow: '➤', cloud: '☁'
+};
+
+function hideFallback() {
+  fallbackEl.hidden = true;
+  fallbackEl.innerHTML = '';
+}
+
+function showFallback() {
+  recordStroke('', 'miss', '');
+  const pool = STROKES.slice();
+  const picks = [];
+  while (picks.length < 3 && pool.length) {
+    picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  }
+  fallbackEl.innerHTML = '';
+  picks.forEach(tpl => {
+    const short = tpl.label.split(' · ')[1] || tpl.label;
+    const b = document.createElement('button');
+    b.textContent = (FALLBACK_ICONS[tpl.key] || '') + ' ' + short;
+    b.onclick = () => {
+      recordStroke(tpl.key, 'fallback', '');
+      applySpec(tpl.spec());
+      document.getElementById('prompt').value = tpl.prompt;
+      hideFallback();
+      setStatus('已生成「' + tpl.label + '」。想更丰富可切回文字描述，再点「AI 生成纹样」');
+    };
+    fallbackEl.appendChild(b);
+  });
+  fallbackEl.hidden = false;
+}
+
+/* 识别成功但存在接近的备选时，提供一个一键切换 */
+function showAlt(candidate, detectedKey) {
+  const tpl = candidate.template;
+  const short = tpl.label.split(' · ')[1] || tpl.label;
+  fallbackEl.innerHTML = '';
+  const b = document.createElement('button');
+  b.textContent = '换成 ' + (FALLBACK_ICONS[tpl.key] || '') + ' ' + short;
+  b.onclick = () => {
+    recordStroke(tpl.key, 'alt', detectedKey);
+    applySpec(tpl.spec());
+    document.getElementById('prompt').value = tpl.prompt;
+    hideFallback();
+    setStatus('已切换为「' + tpl.label + '」，匹配度 ' + Math.round(candidate.score * 100) + '%');
+  };
+  fallbackEl.appendChild(b);
+  fallbackEl.hidden = false;
+}
+
+pad.addEventListener('pointerdown', () => { hideFallback(); });
+
+document.getElementById('padClear').onclick = () => {
+  padInk = [];
+  padHasInk = false;
+  hideFallback();
+  repaintPad();
+};
+
+/* ================= 笔迹转剪纸：画什么剪什么 ================= */
+const SYM = {
+  mirror: '左右对称', turn: '上下对称', quad: '四面对称',
+  radial: '放射折剪', none: '原样剪出'
+};
+let symMode = 'mirror';
+
+const round1 = n => Math.round(n * 10) / 10;
+
+/* 把画板坐标等比缩放并居中到 0-200 的纹样画布，最大边 150 */
+function toSpecSpace(pts) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  pts.forEach(p => {
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+  });
+  const w = Math.max(maxX - minX, 1e-3);
+  const h = Math.max(maxY - minY, 1e-3);
+  const scale = 150 / Math.max(w, h);
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  return pts.map(p => ({ x: 100 + (p.x - cx) * scale, y: 100 + (p.y - cy) * scale }));
+}
+
+function perpDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6) return Math.hypot(p.x - a.x, p.y - a.y);
+  return Math.abs(dy * p.x - dx * p.y + b.x * a.y - b.y * a.x) / len;
+}
+
+/* 道格拉斯-普克抽稀：去掉冗余点，保留转折 */
+function rdp(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const a = pts[0], b = pts[pts.length - 1];
+  let maxD = -1, idx = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = perpDist(pts[i], a, b);
+    if (d > maxD) { maxD = d; idx = i; }
+  }
+  if (maxD > eps) {
+    return rdp(pts.slice(0, idx + 1), eps).slice(0, -1).concat(rdp(pts.slice(idx), eps));
+  }
+  return [a, b];
+}
+
+/* 折线转平滑曲线：Catmull-Rom 转三次贝塞尔，只输出 M/C 与数字 */
+function bezierPathD(pts) {
+  if (!pts || pts.length < 2) return '';
+  const p = pts.map(q => ({
+    x: Math.max(0, Math.min(200, q.x)),
+    y: Math.max(0, Math.min(200, q.y))
+  }));
+  let d = 'M ' + round1(p[0].x) + ' ' + round1(p[0].y);
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] || p[i];
+    const p1 = p[i];
+    const p2 = p[i + 1];
+    const p3 = p[i + 2] || p[i + 1];
+    const c1x = Math.max(0, Math.min(200, p1.x + (p2.x - p0.x) / 6));
+    const c1y = Math.max(0, Math.min(200, p1.y + (p2.y - p0.y) / 6));
+    const c2x = Math.max(0, Math.min(200, p2.x - (p3.x - p1.x) / 6));
+    const c2y = Math.max(0, Math.min(200, p2.y - (p3.y - p1.y) / 6));
+    d += ' C ' + round1(c1x) + ' ' + round1(c1y) + ' ' + round1(c2x) + ' ' + round1(c2y)
+      + ' ' + round1(p2.x) + ' ' + round1(p2.y);
+  }
+  return d;
+}
+
+const mirrorX = pts => pts.map(p => ({ x: 200 - p.x, y: p.y })).reverse();
+const mirrorY = pts => pts.map(p => ({ x: p.x, y: 200 - p.y })).reverse();
+const mirrorXY = pts => pts.map(p => ({ x: 200 - p.x, y: 200 - p.y })).reverse();
+
+function rotatePts(pts, deg) {
+  const a = deg * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+  return pts.map(p => {
+    const dx = p.x - 100, dy = p.y - 100;
+    return { x: 100 + dx * cos - dy * sin, y: 100 + dx * sin + dy * cos };
+  });
+}
+
+/* 按折剪方式生成多份笔迹 */
+function pathVariants(pts, mode) {
+  const out = [];
+  const push = p => {
+    const d = bezierPathD(p);
+    if (d) out.push(d);
+  };
+  if (mode === 'none') {
+    push(pts);
+  } else if (mode === 'mirror') {
+    push(pts); push(mirrorX(pts));
+  } else if (mode === 'turn') {
+    push(pts); push(mirrorY(pts));
+  } else if (mode === 'quad') {
+    push(pts); push(mirrorX(pts)); push(mirrorY(pts)); push(mirrorXY(pts));
+  } else if (mode === 'radial') {
+    for (let i = 0; i < 6; i++) push(rotatePts(pts, i * 60));
+  }
+  return out;
+}
+
+function buildTraceSpec(rawPts, mode) {
+  if (!rawPts || rawPts.length < 3) return null;
+  let bx1 = Infinity, bx2 = -Infinity, by1 = Infinity, by2 = -Infinity;
+  rawPts.forEach(p => {
+    bx1 = Math.min(bx1, p.x); bx2 = Math.max(bx2, p.x);
+    by1 = Math.min(by1, p.y); by2 = Math.max(by2, p.y);
+  });
+  // 画板像素下不到 8px，视为点了一下，不做处理
+  if (Math.max(bx2 - bx1, by2 - by1) < 8) return null;
+  const dense = resample(rawPts, Math.min(96, Math.max(24, rawPts.length)));
+  const simplified = rdp(toSpecSpace(dense), 1.8);
+  if (simplified.length < 2) return null;
+  const elements = [];
+  if (mode !== 'none') {
+    elements.push({ type: 'ring', cx: 100, cy: 100, r: 92, width: 2.4 });
+  }
+  pathVariants(simplified, mode).forEach(d => {
+    elements.push({ type: 'path', d: d, width: 3.4 });
+  });
+  if (!elements.length) return null;
+  return {
+    title: '我画的 · ' + SYM[mode],
+    meaning: '照着笔迹折剪，' + SYM[mode],
+    elements: elements
+  };
+}
+
+function traceAndApply() {
+  const spec = buildTraceSpec(padInk, symMode);
+  if (!spec) {
+    setStatus('这一笔太短了，再画长一点', true);
+    return;
+  }
+  applySpec(spec, { source: 'trace' });
+  hideFallback();
+  recordStroke('trace', 'trace', symMode);
+  setStatus('照着你的笔迹剪出「' + SYM[symMode] + '」，换一种折剪方式会立刻重剪');
+}
+
+document.getElementById('symRow').querySelectorAll('.sym').forEach(b => {
+  b.onclick = () => {
+    symMode = b.dataset.sym;
+    document.getElementById('symRow').querySelectorAll('.sym')
+      .forEach(x => x.classList.toggle('on', x === b));
+    if (padHasInk && padInk.length >= 4) traceAndApply();
+  };
+});
+
+document.getElementById('recBtn').onclick = () => {
+  if (!padHasInk || padInk.length < 4) {
+    setStatus('先在画板上画一笔', true);
+    return;
+  }
+  traceAndApply();
+};
+
+/* 备选路径：认出 14 个标准母题之一（笔迹太潦草时用） */
+document.getElementById('tplBtn').onclick = () => {
+  if (!padHasInk || padInk.length < 4) {
+    setStatus('先在画板上画一笔', true);
+    return;
+  }
+  const ranked = recognizeTopK(padInk, STROKES, 2);
+  const best = ranked[0];
+  if (!best || best.score < 0.45) {
+    showFallback();
+    setStatus('没认出来，可以再画一次，或直接用「照我画的剪」', true);
+    return;
+  }
+  const tpl = best.template;
+  recordStroke(tpl.key, 'auto', tpl.key);
+  applySpec(tpl.spec());
+  hideFallback();
+  document.getElementById('prompt').value = tpl.prompt;
+
+  const alt = ranked[1] && ranked[1].score >= 0.5 && (best.score - ranked[1].score) <= 0.2
+    ? ranked[1]
+    : null;
+  if (alt) showAlt(alt, tpl.key);
+
+  setStatus('识别为「' + tpl.label + '」，匹配度 ' + Math.round(best.score * 100) + '%。'
+    + (alt ? '如果不像，点下面的备选；' : '')
+    + '想更忠实于笔迹，用「照我画的剪」');
+};
+
+/* 模式切换 */
+const tabs = document.querySelectorAll('.tab');
+tabs.forEach(tab => {
+  tab.onclick = () => {
+    tabs.forEach(x => x.classList.toggle('on', x === tab));
+    const mode = tab.dataset.mode;
+    document.getElementById('textMode').hidden = mode !== 'text';
+    document.getElementById('drawMode').hidden = mode !== 'draw';
+    document.getElementById('libMode').hidden = mode !== 'lib';
+    if (mode === 'lib') ensureLibrary();
+  };
+});
+
+/* ================= 初始化 ================= */
+render();
+loadMotifs();
+setStatus('输入「雪花」「莲花」这类母题名，会直接从图样库取传统纹样；库里没有的再交给 AI 自由创作');
+</script>
+</body>
+</html>

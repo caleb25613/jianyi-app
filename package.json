@@ -1,0 +1,13 @@
+{
+  "name": "jianyi-ai-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "剪一笔 · AI 剪纸工坊：描述生成传统剪纸纹样，可装饰并导出",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  }
+}
